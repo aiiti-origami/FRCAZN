@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>カスタムフラッシュ暗算</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            text-align: center;
+            padding: 20px;
+        }
+
+        /* ---------------------------------
+           最低限のCSS
+           --------------------------------- */
+        #settings, #answerArea {
+            max-width: 350px;
+            margin: 20px auto;
+            border: 1px solid #ccc;
+            padding: 15px;
+        }
+
+        #settings input[type="number"], 
+        #settings input[type="range"],
+        #answerInput {
+            width: 90%;
+            padding: 8px;
+            margin-bottom: 10px;
+            box-sizing: border-box;
+        }
+
+        button {
+            padding: 10px 15px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        
+        button:disabled {
+            opacity: 0.5; /* 無効化されたボタンを薄く表示 */
+            cursor: not-allowed;
+        }
+        
+        #display {
+            font-size: 80px;
+            font-weight: bold;
+            height: 100px;
+            line-height: 100px; /* 縦方向の中央寄せ */
+            margin: 20px auto;
+            border: 1px solid #eee;
+            width: 100%;
+            max-width: 300px;
+            visibility: hidden;
+        }
+
+        #resultMessage {
+            font-size: 1.2em;
+            margin-top: 15px;
+            font-weight: bold;
+        }
+        
+        .success { color: green; }
+        .error { color: red; }
+    </style>
+</head>
+<body>
+<h1>カスタムフラッシュ暗算</h1>
+    <div id="settings">
+        <h2>設定</h2>
+        <label for="digitCount">桁数 (1〜9):</label>
+        <input type="number" id="digitCount" value="1" min="1" max="9"><br>
+
+        <label for="numberCount">口数 (2〜20):</label>
+        <input type="number" id="numberCount" value="5" min="2" max="20"><br>
+
+        <label for="speedRange">表示時間 (秒): <span id="speedValue">1</span></label>
+        <input type="range" id="speedRange" value="1" min="0.1" max="2.0" step="0.1" oninput="document.getElementById('speedValue').innerText = this.value"><br>
+
+        <button onclick="startFlashAnzan()">スタート</button>
+    </div>
+
+    <div id="display"></div>
+
+    <div id="answerArea" style="display:none;">
+        <input type="text" id="answerInput" placeholder="合計を入力" oninput="inputHandler()" maxlength="10">
+        <button id="checkButton" onclick="checkAnswer()" disabled>答え合わせ</button>
+        <div id="resultMessage"></div>
+        <button id="restartButton" onclick="resetAndShowSettings()" style="display:none;">もう一度やる</button>
+    </div>
+
+
+    <script>
+        // 要素の取得
+        const digitCountInput = document.getElementById('digitCount');
+        const numberCountInput = document.getElementById('numberCount');
+        const speedRangeInput = document.getElementById('speedRange');
+        const displayDiv = document.getElementById('display');
+        const settingsDiv = document.getElementById('settings');
+        const answerAreaDiv = document.getElementById('answerArea');
+        const answerInput = document.getElementById('answerInput');
+        const checkButton = document.getElementById('checkButton');
+        const resultMessageDiv = document.getElementById('resultMessage');
+        const restartButton = document.getElementById('restartButton');
+
+        let numbers = []; 
+        let correctSum = 0; 
+
+        // --- ユーティリティ関数 ---
+
+        function randomInt(min, max) {
+            return Math.floor(Math.random() * (max - min + 1)) + min;
+        }
+
+        function generateNumbers(digit, length) {
+            const min = Math.pow(10, digit - 1);
+            const max = Math.pow(10, digit) - 1;
+            const generatedNumbers = [];
+            for (let i = 0; i < length; ++i) {
+                const actualMin = (digit === 1) ? 1 : min;
+                generatedNumbers.push(randomInt(actualMin, max));
+            }
+            return generatedNumbers;
+        }
+
+        function sum(arr) {
+            return arr.reduce((accumulator, currentValue) => accumulator + currentValue, 0);
+        }
+
+        // --- メイン機能 ---
+
+        function startFlashAnzan() {
+            const digit = parseInt(digitCountInput.value);
+            const count = parseInt(numberCountInput.value);
+            const speed = parseFloat(speedRangeInput.value) * 1000;
+
+            if (isNaN(digit) || isNaN(count) || digit < 1 || count < 2) {
+                alert('桁数と口数を正しく設定してください。');
+                return;
+            }
+
+            // UIリセット＆非表示
+            settingsDiv.style.display = 'none';
+            answerAreaDiv.style.display = 'none';
+            resultMessageDiv.innerText = '';
+            answerInput.value = '';
+            answerInput.disabled = false;
+            checkButton.disabled = true; 
+            restartButton.style.display = 'none';
+            displayDiv.style.visibility = 'visible';
+            displayDiv.className = ''; // クラスをリセット
+            
+            numbers = generateNumbers(digit, count);
+            correctSum = sum(numbers);
+            
+            displayDiv.innerText = 'スタート！';
+            
+            let index = 0;
+            const intervalId = setInterval(() => {
+                if (index < numbers.length) {
+                    displayDiv.innerText = numbers[index];
+                    index++;
+                    
+                    setTimeout(() => {
+                        displayDiv.innerText = '';
+                    }, speed / 2); 
+
+                } else {
+                    clearInterval(intervalId);
+                    displayDiv.innerText = '？';
+                    answerAreaDiv.style.display = 'block';
+                    answerInput.focus(); 
+                }
+            }, speed);
+        }
+
+        function inputHandler() {
+            const input = answerInput.value.trim();
+            // 負の数も許容する正規表現
+            const isValid = /^-?\d+$/.test(input); 
+
+            checkButton.disabled = !isValid;
+        }
+
+
+        function checkAnswer() {
+            const userAnswer = answerInput.value.trim();
+            const parsedAnswer = parseInt(userAnswer);
+
+            if (isNaN(parsedAnswer) || !/^-?\d+$/.test(userAnswer)) {
+                resultMessageDiv.innerHTML = '<span class="error">無効な入力です。</span>';
+                return;
+            }
+
+            // 結果判定と表示
+            if (parsedAnswer === correctSum) {
+                resultMessageDiv.innerHTML = `<span class="success">🎉 正解！ 合計は ${correctSum} でした。</span>`;
+                displayDiv.innerText = '🎉';
+                displayDiv.className = 'success';
+            } else {
+                resultMessageDiv.innerHTML = `<span class="error">残念、不正解… 😥 正しい合計は ${correctSum} でした。</span>`;
+                displayDiv.innerText = '😥';
+                displayDiv.className = 'error';
+            }
+            
+            // 終了後のUIの状態変更
+            checkButton.disabled = true;
+            answerInput.disabled = true;
+            restartButton.style.display = 'block'; 
+            displayDiv.style.visibility = 'visible';
+        }
+        
+        function resetAndShowSettings() {
+            // UIを初期状態（設定画面）に戻す
+            settingsDiv.style.display = 'block';
+            answerAreaDiv.style.display = 'none';
+            
+            // 各種要素をリセット
+            answerInput.value = '';
+            answerInput.disabled = false; 
+            resultMessageDiv.innerText = '';
+            restartButton.style.display = 'none';
+            checkButton.disabled = true;
+            displayDiv.style.visibility = 'hidden';
+            displayDiv.innerText = '';
+        }
+    </script>
+</body>
+</html>
